@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">BWP Saaf Shehar</string>
+    <string name="app_tagline">Your City. Your Voice. Your Safety.</string>
+    <string name="city_subtitle">Bahawalpur, Punjab, Pakistan</string>
+    <string name="demo_mode_badge">Demonstration Mode</string>
+    <string name="safety_warning_call_police">Do not chase, confront, detain, or approach suspected individuals. Always contact Police Emergency (15).</string>
+    <string name="borrowed_device_notice">If your mobile phone has been stolen, you can use another person\'s phone to access your account and submit a report. Your personal information will remain associated with your own account, not the borrowed device.</string>
+    <string name="citizen_vs_official_notice">Citizen-submitted reports await police verification and do not automatically constitute an officially registered FIR.</string>
+    <string name="map_boundary_disclaimer">Coverage circles show approximate Bahawalpur service areas for orientation only and do not represent official administrative boundaries.</string>
+    <string name="stats_demo_disclaimer">Demonstration Statistics — Sample dataset shown until connected to an operational municipal or police database.</string>
+    <string name="aqi_live_badge">Live Open-Meteo Reading</string>
+    <string name="aqi_sample_badge">Sample Fallback Data (Offline/Demo)</string>
+</resources>

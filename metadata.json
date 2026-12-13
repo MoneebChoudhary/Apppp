@@ -1,0 +1,6 @@
+{
+  "name": "BWP Saaf Shehar",
+  "description": "Civic Complaints, Municipal Monitoring, Public Safety & Stolen Property Reporting Platform for Bahawalpur.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
