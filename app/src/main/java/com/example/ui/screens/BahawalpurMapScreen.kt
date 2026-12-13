@@ -416,7 +416,7 @@ fun BahawalpurMapScreen(
                                 }
                                 Text("STOLEN ${a.category.label.uppercase()}: ${a.itemTitle}", style = MaterialTheme.typography.titleMedium, color = CrimsonEmergency)
                                 Text(
-                                    text = "Last reported area: ${a.lastKnownArea} • ${a.theftDateTimeDisplay}",
+                                    text = "Last area: ${a.lastKnownArea} • ${a.policeStation} • ${a.theftDateTimeDisplay}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

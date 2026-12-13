@@ -15,6 +15,7 @@ import com.example.data.local.TheftTimelineEntity
 import com.example.data.local.UserEntity
 import com.example.data.model.ComplaintCategory
 import com.example.data.model.ComplaintStatusStage
+import com.example.data.model.PoliceJurisdictionResult
 import com.example.data.model.SightingVerificationStatus
 import com.example.data.model.TheftCategory
 import com.example.data.model.TheftStatusStage
@@ -59,6 +60,12 @@ class BwpViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _aqiState = MutableStateFlow<AqiUiState>(AqiUiState.Loading)
     val aqiState: StateFlow<AqiUiState> = _aqiState.asStateFlow()
+
+    private val _jurisdictionResult = MutableStateFlow<PoliceJurisdictionResult?>(null)
+    val jurisdictionResult: StateFlow<PoliceJurisdictionResult?> = _jurisdictionResult.asStateFlow()
+
+    private val _resolvingStation = MutableStateFlow(false)
+    val resolvingStation: StateFlow<Boolean> = _resolvingStation.asStateFlow()
 
     val allDemoUsers: StateFlow<List<UserEntity>> = container.authRepository.allUsers
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -442,6 +449,15 @@ class BwpViewModel(private val container: AppContainer) : ViewModel() {
             _aqiState.value = AqiUiState.Loading
             val snapshot = container.aqiRepository.fetchBahawalpurAqi()
             _aqiState.value = AqiUiState.Ready(snapshot)
+        }
+    }
+
+    fun resolvePoliceStationForPin(lat: Double, lon: Double) {
+        viewModelScope.launch {
+            _resolvingStation.value = true
+            val result = container.policeJurisdictionService.resolveForLocation(lat, lon)
+            _jurisdictionResult.value = result
+            _resolvingStation.value = false
         }
     }
 }

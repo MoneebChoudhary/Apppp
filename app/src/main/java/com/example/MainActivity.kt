@@ -121,6 +121,8 @@ fun BwpSaafSheharApp(
     val auditLogs by viewModel.auditLogs.collectAsStateWithLifecycle()
     val metrics by viewModel.dashboardMetrics.collectAsStateWithLifecycle()
     val aqiState by viewModel.aqiState.collectAsStateWithLifecycle()
+    val jurisdictionResult by viewModel.jurisdictionResult.collectAsStateWithLifecycle()
+    val resolvingStation by viewModel.resolvingStation.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showRoleSwitcher by remember { mutableStateOf(false) }
@@ -352,6 +354,9 @@ fun BwpSaafSheharApp(
                     composable<BwpRoute.ReportTheft> {
                         ReportTheftScreen(
                             currentUser = user,
+                            jurisdictionResult = jurisdictionResult,
+                            resolvingStation = resolvingStation,
+                            onResolvePoliceStation = viewModel::resolvePoliceStationForPin,
                             onSubmitTheft = { borrowed, cat, title, dt, area, landmark, lat, lon, desc, photo, ev, witness, station, fir, alt, brand, model, color, i1, i2, sim, serial, marks, vType, vMake, reg, year, ch, eng ->
                                 viewModel.submitTheftReport(
                                     borrowed, cat, title, dt, area, landmark, lat, lon, desc, photo, ev, witness,

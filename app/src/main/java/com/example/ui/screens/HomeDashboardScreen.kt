@@ -303,7 +303,7 @@ fun HomeDashboardScreen(
                                     .padding(16.dp)
                             ) {
                                 Column {
-                                    StatusPill("SYSTEM B • PUBLIC SAFETY", Color(0x44F59E0B), Color(0xFFFDE68A))
+                                    StatusPill("SYSTEM B • PUBLIC SAFETY & AUTO POLICE STATION", Color(0x44F59E0B), Color(0xFFFDE68A))
                                     Spacer(Modifier.height(6.dp))
                                     Text(
                                         text = "Public Safety & Theft Reporting",
@@ -311,7 +311,7 @@ fun HomeDashboardScreen(
                                         color = Color.White
                                     )
                                     Text(
-                                        text = "Report stolen vehicles or phones (even from a borrowed phone) & view nearby alerts.",
+                                        text = "Report stolen vehicles/phones (even from a borrowed phone) with online Police Station auto-selection.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color.White.copy(alpha = 0.9f)
                                     )
@@ -443,7 +443,7 @@ fun HomeDashboardScreen(
                             color = CrimsonEmergency
                         )
                         Text(
-                            text = "Last reported area: ${alert.lastKnownArea} • ${alert.theftDateTimeDisplay}",
+                            text = "Last area: ${alert.lastKnownArea} • ${alert.policeStation} • ${alert.theftDateTimeDisplay}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

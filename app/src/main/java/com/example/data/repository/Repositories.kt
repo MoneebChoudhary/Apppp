@@ -39,6 +39,7 @@ data class PublicTheftAlert(
     val latitude: Double,
     val longitude: Double,
     val theftDateTimeDisplay: String,
+    val policeStation: String = "Police Station Civil Lines",
     val status: TheftStatusStage,
     val isOfficiallyVerified: Boolean,
     val latestPublicUpdate: String,
@@ -58,6 +59,7 @@ fun TheftReportEntity.toPublicAlert(): PublicTheftAlert = PublicTheftAlert(
     latitude = latitude,
     longitude = longitude,
     theftDateTimeDisplay = theftDateTimeDisplay,
+    policeStation = policeStation.ifBlank { "Police Station Civil Lines" },
     status = status,
     isOfficiallyVerified = isOfficiallyVerified,
     latestPublicUpdate = latestPublicUpdate,
@@ -423,11 +425,12 @@ class RoomTheftRepository(
                 timestamp = now
             )
         )
+        val stationLabel = toSave.policeStation.ifBlank { "Police Station Civil Lines" }
         theftDao.insertTimeline(
             TheftTimelineEntity(
                 caseId = caseId,
                 stage = TheftStatusStage.AWAITING_VERIFICATION,
-                note = "Queued for Police Safety Cell verification before official status upgrade.",
+                note = "Auto-routed to $stationLabel for jurisdiction verification before official status upgrade.",
                 actorDisplay = "Safety Intake System",
                 isOfficialAction = false,
                 timestamp = now + 500
@@ -437,7 +440,7 @@ class RoomTheftRepository(
             NotificationEntity(
                 targetUserId = actor.id,
                 title = "Theft Report Submitted: $caseId",
-                message = "${toSave.itemTitle} reported near ${toSave.lastKnownArea}. Awaiting police verification.",
+                message = "${toSave.itemTitle} near ${toSave.lastKnownArea} routed to $stationLabel.",
                 categoryTag = "THEFT",
                 referenceId = caseId,
                 createdAt = now
@@ -450,7 +453,7 @@ class RoomTheftRepository(
                 actorRole = actor.role,
                 action = "SUBMIT_THEFT_REPORT",
                 targetId = caseId,
-                details = "${toSave.category.label} in ${toSave.lastKnownArea} (Borrowed device: ${toSave.submittedFromBorrowedDevice})",
+                details = "${toSave.category.label} in ${toSave.lastKnownArea} -> $stationLabel (Borrowed device: ${toSave.submittedFromBorrowedDevice})",
                 timestamp = now
             )
         )

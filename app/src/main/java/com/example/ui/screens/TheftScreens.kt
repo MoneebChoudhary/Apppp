@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +32,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAlert
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.LocalPolice
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -42,11 +47,17 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -54,6 +65,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,15 +74,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.data.local.SightingEntity
 import com.example.data.local.TheftReportEntity
 import com.example.data.local.TheftTimelineEntity
 import com.example.data.local.UserEntity
 import com.example.data.model.BahawalpurGeo
+import com.example.data.model.PoliceJurisdictionResult
 import com.example.data.model.TheftCategory
 import com.example.data.model.TheftStatusStage
 import com.example.data.repository.PublicTheftAlert
@@ -90,6 +105,7 @@ import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.SlateContainer
 import com.example.ui.theme.SlateOnContainer
 import com.example.ui.theme.SlateSecondary
+import com.google.android.gms.location.LocationServices
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -260,7 +276,7 @@ fun AlertsHubScreen(
                                     )
                                 }
                                 Text(
-                                    text = "Last reported area: ${alert.lastKnownArea} • ${alert.theftDateTimeDisplay}",
+                                    text = "Last area: ${alert.lastKnownArea} • ${alert.policeStation} • ${alert.theftDateTimeDisplay}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -443,10 +459,13 @@ fun ReportSightingDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ReportTheftScreen(
     currentUser: UserEntity,
+    jurisdictionResult: PoliceJurisdictionResult?,
+    resolvingStation: Boolean,
+    onResolvePoliceStation: (Double, Double) -> Unit,
     onSubmitTheft: (
         submittedFromBorrowedDevice: Boolean,
         category: TheftCategory,
@@ -479,6 +498,7 @@ fun ReportTheftScreen(
         engineNumber: String
     ) -> Unit
 ) {
+    val context = LocalContext.current
     var borrowedDevice by remember { mutableStateOf(false) }
     var cnicConfirmed by remember { mutableStateOf(true) }
     var category by remember { mutableStateOf(TheftCategory.MOTORCYCLES) }
@@ -495,8 +515,10 @@ fun ReportTheftScreen(
     var photoUri by remember { mutableStateOf<String?>(null) }
     var evidenceNotes by remember { mutableStateOf("") }
     var witnessInfo by remember { mutableStateOf("") }
-    var policeStation by remember { mutableStateOf("Civil Lines Police Station BWP") }
+    var policeStation by remember { mutableStateOf(BahawalpurGeo.areas.first().defaultPoliceStation) }
     var existingFir by remember { mutableStateOf("") }
+    var stationMenuExpanded by remember { mutableStateOf(false) }
+    var gpsStatus by remember { mutableStateOf<String?>(null) }
 
     // Mobile-specific
     var mobileBrand by remember { mutableStateOf("") }
@@ -519,10 +541,56 @@ fun ReportTheftScreen(
     var showMapPicker by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(Unit) {
+        onResolvePoliceStation(lat, lon)
+    }
+
+    LaunchedEffect(jurisdictionResult) {
+        if (jurisdictionResult != null) {
+            policeStation = jurisdictionResult.stationName
+        }
+    }
+
+    val stationOptions = remember(policeStation, jurisdictionResult) {
+        linkedSetOf<String>().apply {
+            add(policeStation)
+            jurisdictionResult?.nearbyOptions?.let { addAll(it) }
+            addAll(BahawalpurGeo.policeStations.map { it.name })
+        }.toList()
+    }
+
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) photoUri = uri.toString()
+    }
+
+    @SuppressLint("MissingPermission")
+    fun fetchCurrentGps() {
+        val client = LocationServices.getFusedLocationProviderClient(context)
+        client.lastLocation.addOnSuccessListener { location ->
+            if (location != null) {
+                lat = location.latitude
+                lon = location.longitude
+                selectedArea = BahawalpurGeo.nearestAreaName(lat, lon)
+                gpsStatus = "GPS lock: $selectedArea (${String.format("%.4f", lat)}, ${String.format("%.4f", lon)})"
+                onResolvePoliceStation(lat, lon)
+            } else {
+                gpsStatus = "GPS unavailable in simulator; using selected pin ($selectedArea)."
+            }
+        }.addOnFailureListener {
+            gpsStatus = "Unable to read GPS; pin on map instead."
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            fetchCurrentGps()
+        } else {
+            gpsStatus = "Location permission denied; tap 'Pin Theft Spot' instead."
+        }
     }
 
     Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
@@ -762,7 +830,7 @@ fun ReportTheftScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text("2. Incident Location & Time *", style = MaterialTheme.typography.titleSmall)
+            Text("2. Pin Theft Location & Auto-Select Police Station *", style = MaterialTheme.typography.titleSmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(BahawalpurGeo.areas) { area ->
                     FilterChip(
@@ -771,18 +839,123 @@ fun ReportTheftScreen(
                             selectedArea = area.name
                             lat = area.latitude
                             lon = area.longitude
+                            onResolvePoliceStation(area.latitude, area.longitude)
                         },
                         label = { Text(area.name) }
                     )
                 }
             }
-            OutlinedButton(
-                onClick = { showMapPicker = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { showMapPicker = true },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Pin Theft Spot", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.ACCESS_FINE_LOCATION
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) fetchCurrentGps() else locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.GpsFixed, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Use GPS", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (gpsStatus != null) {
+                Text(gpsStatus!!, style = MaterialTheme.typography.bodySmall, color = EmeraldPrimary)
+            }
+
+            // Auto-Detected Police Station (Hadood Helper) Card
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = EmeraldContainer.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().testTag("auto_police_station_card")
             ) {
-                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Pin Last Known Location on Map ($selectedArea)")
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.LocalPolice, contentDescription = null, tint = EmeraldOnContainer, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Auto-Detected Police Station (Hadood Helper)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = EmeraldOnContainer
+                            )
+                        }
+                        if (resolvingStation) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else if (jurisdictionResult != null) {
+                            StatusPill(
+                                text = if (jurisdictionResult.isLiveOnlineLookup) "LIVE OSM ONLINE" else "DIRECTORY FALLBACK",
+                                containerColor = if (jurisdictionResult.isLiveOnlineLookup) EmeraldPrimary else AmberAlert,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    }
+
+                    if (jurisdictionResult != null) {
+                        Text(
+                            text = "${jurisdictionResult.stationName} (${String.format("%.1f", jurisdictionResult.distanceKm)} km from pin)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = EmeraldOnContainer,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Area: ${jurisdictionResult.detectedArea} • ${jurisdictionResult.circle} • Phone: ${jurisdictionResult.phone}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = EmeraldOnContainer
+                        )
+                        Text(
+                            text = "If a station disputes jurisdiction (hadood), quote the pinned coordinates & distance or call Police Control 15 / IGP Complaint 1787. Note: OSM proximity suggests the nearest Thana; official boundaries are verified by Police 15.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    ExposedDropdownMenuBox(
+                        expanded = stationMenuExpanded,
+                        onExpandedChange = { stationMenuExpanded = !stationMenuExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = policeStation,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Assigned Police Station (Auto-Selected)") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = stationMenuExpanded) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .testTag("police_station_dropdown")
+                        )
+                        ExposedDropdownMenu(
+                            expanded = stationMenuExpanded,
+                            onDismissRequest = { stationMenuExpanded = false }
+                        ) {
+                            stationOptions.forEach { st ->
+                                DropdownMenuItem(
+                                    text = { Text(st) },
+                                    onClick = {
+                                        policeStation = st
+                                        stationMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
             OutlinedTextField(
                 value = landmarkPrivate,
@@ -839,13 +1012,6 @@ fun ReportTheftScreen(
                 value = witnessInfo,
                 onValueChange = { witnessInfo = it },
                 label = { Text("Optional Witness Info (Private)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = policeStation,
-                onValueChange = { policeStation = it },
-                label = { Text("Police Station (If Known / Reported)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -913,6 +1079,7 @@ fun ReportTheftScreen(
                 lon = nLon
                 selectedArea = nArea
                 showMapPicker = false
+                onResolvePoliceStation(nLat, nLon)
             },
             onDismiss = { showMapPicker = false }
         )
@@ -1155,6 +1322,7 @@ fun TheftDetailScreen(
                 latitude = report.latitude,
                 longitude = report.longitude,
                 theftDateTimeDisplay = report.theftDateTimeDisplay,
+                policeStation = report.policeStation,
                 status = report.status,
                 isOfficiallyVerified = report.isOfficiallyVerified,
                 latestPublicUpdate = report.latestPublicUpdate,

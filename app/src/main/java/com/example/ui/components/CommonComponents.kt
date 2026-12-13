@@ -307,11 +307,11 @@ fun DemoBoundaryDialog(onDismiss: () -> Unit) {
                 )
                 BoundaryItem(
                     title = "Live External APIs",
-                    body = "Bahawalpur Air Quality & Weather connect to Open-Meteo (no key required) with clearly labeled Sample Fallback Data when offline. Map tiles load from OpenStreetMap."
+                    body = "Bahawalpur Air Quality connects to Open-Meteo (with offline Sample Fallback). Map tiles load from OpenStreetMap, and pinned theft locations query Overpass API + Nominatim to auto-detect the nearest Police Station (with offline Bahawalpur Thana directory fallback)."
                 )
                 BoundaryItem(
                     title = "Requires Official Partnerships / Cloud Backend",
-                    body = "Production Firebase/Supabase sync, SMS OTP gateways, real NADRA CNIC verification, PTA IMEI blocking, and official police FIR registration require authorized government integration."
+                    body = "Production Firebase/Supabase sync, SMS OTP gateways, real NADRA CNIC verification, PTA IMEI blocking, legally binding police hadood boundaries, and official FIR registration require authorized government integration."
                 )
             }
         },

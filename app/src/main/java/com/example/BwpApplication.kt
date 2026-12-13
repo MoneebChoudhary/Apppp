@@ -6,6 +6,7 @@ import com.example.data.local.BwpDatabase
 import com.example.data.local.DemoDataSeeder
 import com.example.data.remote.OpenMeteoAqiApi
 import com.example.data.remote.OpenMeteoWeatherApi
+import com.example.data.remote.PoliceJurisdictionService
 import com.example.data.repository.AqiRepository
 import com.example.data.repository.AuthRepository
 import com.example.data.repository.ComplaintRepository
@@ -73,6 +74,8 @@ class AppContainer(application: Application) {
         aqiApi = aqiApi,
         weatherApi = weatherApi
     )
+
+    val policeJurisdictionService: PoliceJurisdictionService = PoliceJurisdictionService(okHttpClient)
 }
 
 class BwpApplication : Application() {
